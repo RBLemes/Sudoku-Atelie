@@ -1,0 +1,6 @@
+{
+  "name": "Sudoku Atelier",
+  "description": "Sudoku clássico e inteligente com gerador de tabuleiros únicos, dicas explicativas de lógica humana, desafio diário, modo solucionador e estatísticas completas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
