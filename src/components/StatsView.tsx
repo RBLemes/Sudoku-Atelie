@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, Clock, Flame, RotateCcw, Trophy } from 'lucide-react';
+import { Award, Clock, Film, Flame, RotateCcw, Trophy } from 'lucide-react';
 import { Difficulty, DIFFICULTY_META, PlayerStats } from '../types/sudoku';
 import { formatTime } from '../utils/storage';
 import { ThemeTokens } from '../utils/themes';
@@ -69,8 +69,9 @@ export function StatsView({ stats, theme, onResetStats }: StatsViewProps) {
                   onResetStats();
                   setConfirmReset(false);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold"
               >
+                <Film className="w-3.5 h-3.5" aria-hidden="true" />
                 Confirmar Limpeza
               </button>
               <button

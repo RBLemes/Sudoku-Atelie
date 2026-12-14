@@ -1,4 +1,4 @@
-import { RotateCcw, ShieldOff, Trophy, XCircle } from 'lucide-react';
+import { Film, RotateCcw, ShieldOff, Trophy, XCircle } from 'lucide-react';
 import { DIFFICULTY_META, Difficulty, GameStatus } from '../types/sudoku';
 import { formatTime } from '../utils/storage';
 import { ThemeTokens } from '../utils/themes';
@@ -118,7 +118,8 @@ export function EndGameModal({
               className={`w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} hover:${theme.surfaceMutedBg} text-sm font-medium`}
             >
               <ShieldOff className="w-4 h-4" />
-              Continuar no Modo Zen (Sem Limite)
+              <span>Continuar no Modo Zen (Sem Limite)</span>
+              <Film className={`w-3.5 h-3.5 ${theme.accentText}`} aria-hidden="true" />
             </button>
           )}
 

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Film, X } from 'lucide-react';
 import { GameSettings, ThemeId } from '../types/sudoku';
 import { THEMES, ThemeTokens } from '../utils/themes';
 
@@ -8,6 +8,7 @@ interface SettingsModalProps {
   theme: ThemeTokens;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
+  onRequestZenMode: () => void;
 }
 
 const THEME_IDS: ThemeId[] = ['editorial', 'studio', 'midnight', 'sepia'];
@@ -18,6 +19,7 @@ export function SettingsModal({
   theme,
   onClose,
   onUpdateSettings,
+  onRequestZenMode,
 }: SettingsModalProps) {
   if (!open) return null;
 
@@ -34,7 +36,8 @@ export function SettingsModal({
     {
       key: 'mistakeLimitEnabled',
       label: 'Limite de 3 Erros (Modo Clássico)',
-      description: 'Desative para jogar no Modo Zen sem fim de jogo por erros.',
+      description:
+        'Desative para entrar no Modo Zen sem limite de erros (requer vídeo premiado).',
     },
     {
       key: 'autoCheckErrors',
@@ -141,8 +144,14 @@ export function SettingsModal({
                 className="flex items-center justify-between gap-4 py-3 cursor-pointer"
               >
                 <div className="flex flex-col gap-0.5">
-                  <span className={`text-sm font-medium ${theme.textPrimary}`}>
+                  <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${theme.textPrimary}`}>
                     {row.label}
+                    {row.key === 'mistakeLimitEnabled' && checked && (
+                      <Film
+                        aria-hidden="true"
+                        className={`w-3.5 h-3.5 ${theme.accentText}`}
+                      />
+                    )}
                   </span>
                   <span className={`text-xs ${theme.textMuted}`}>
                     {row.description}
@@ -152,9 +161,15 @@ export function SettingsModal({
                   type="button"
                   role="switch"
                   aria-checked={checked}
-                  onClick={() =>
-                    onUpdateSettings({ [row.key]: !checked } as Partial<GameSettings>)
-                  }
+                  onClick={() => {
+                    if (row.key === 'mistakeLimitEnabled' && checked) {
+                      onRequestZenMode();
+                    } else {
+                      onUpdateSettings({
+                        [row.key]: !checked,
+                      } as Partial<GameSettings>);
+                    }
+                  }}
                   className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
                     checked ? theme.accentBg : theme.surfaceMutedBg
                   }`}

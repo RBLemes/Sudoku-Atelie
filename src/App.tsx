@@ -6,11 +6,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { AdBannerSlot } from './components/AdBannerSlot';
 import { DailyChallengeView } from './components/DailyChallengeView';
 import { EndGameModal } from './components/EndGameModal';
 import { GameControls } from './components/GameControls';
 import { HeaderBar } from './components/HeaderBar';
 import { NewGameModal } from './components/NewGameModal';
+import { RewardedAdModal } from './components/RewardedAdModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SolverView } from './components/SolverView';
 import { StatsView } from './components/StatsView';
@@ -40,6 +42,10 @@ import {
   SavedGameState,
   SmartHint,
 } from './types/sudoku';
+import {
+  RewardActionType,
+  tryNativeRewardedAd,
+} from './services/admobService';
 import { soundEngine } from './utils/sound';
 import {
   createDefaultStats,
@@ -105,6 +111,8 @@ export default function App() {
 
   const [newGameOpen, setNewGameOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pendingRewardAction, setPendingRewardAction] =
+    useState<RewardActionType | null>(null);
 
   const countedStartIdsRef = useRef<Set<string>>(new Set());
 
@@ -163,7 +171,8 @@ export default function App() {
       activeView !== 'GAME' ||
       game.status !== 'PLAYING' ||
       newGameOpen ||
-      settingsOpen
+      settingsOpen ||
+      pendingRewardAction !== null
     ) {
       return;
     }
@@ -175,7 +184,13 @@ export default function App() {
       );
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [activeView, game.status, newGameOpen, settingsOpen]);
+  }, [
+    activeView,
+    game.status,
+    newGameOpen,
+    settingsOpen,
+    pendingRewardAction,
+  ]);
 
   const digitCounts = useMemo(() => getDigitCounts(game.board), [game.board]);
 
@@ -530,7 +545,7 @@ export default function App() {
     });
   }, [game.status, game.history.length]);
 
-  const handleAutoNotes = useCallback(() => {
+  const executeAutoNotes = useCallback(() => {
     if (game.status !== 'PLAYING') return;
     soundEngine.playNote();
     const candidates = computeAllCandidates(game.board);
@@ -549,7 +564,7 @@ export default function App() {
     }));
   }, [game.status, game.board]);
 
-  const handleRequestHint = useCallback(() => {
+  const executeRequestHint = useCallback(() => {
     if (game.status !== 'PLAYING') return;
     const hint = findSmartHint(game.board, game.solution, selectedCell);
     if (!hint) return;
@@ -557,6 +572,50 @@ export default function App() {
     setActiveHint(hint);
     soundEngine.playNote();
   }, [game.status, game.board, game.solution, selectedCell]);
+
+  const executeZenMode = useCallback(() => {
+    updateSettings({ mistakeLimitEnabled: false });
+    setGame((prev) =>
+      prev.status === 'GAME_OVER' ? { ...prev, status: 'PLAYING' } : prev
+    );
+  }, [updateSettings]);
+
+  const executeResetStats = useCallback(() => {
+    setStats(createDefaultStats());
+  }, []);
+
+  const triggerRewardGate = useCallback(
+    async (action: RewardActionType, onGranted: () => void) => {
+      const nativeResult = await tryNativeRewardedAd();
+      if (nativeResult === 'REWARDED') {
+        onGranted();
+        return;
+      }
+      if (nativeResult === 'UNAVAILABLE') {
+        setPendingRewardAction(action);
+      }
+    },
+    []
+  );
+
+  const handleAutoNotes = useCallback(() => {
+    if (game.status !== 'PLAYING') return;
+    void triggerRewardGate('AUTO_NOTES', executeAutoNotes);
+  }, [game.status, triggerRewardGate, executeAutoNotes]);
+
+  const handleRequestHint = useCallback(() => {
+    if (game.status !== 'PLAYING') return;
+    const hint = findSmartHint(game.board, game.solution, selectedCell);
+    if (!hint) return;
+    void triggerRewardGate('HINT', executeRequestHint);
+  }, [
+    game.status,
+    game.board,
+    game.solution,
+    selectedCell,
+    triggerRewardGate,
+    executeRequestHint,
+  ]);
 
   const handleApplyHint = useCallback(() => {
     if (!activeHint || game.status !== 'PLAYING') return;
@@ -627,9 +686,28 @@ export default function App() {
   }, []);
 
   const handleContinueZen = useCallback(() => {
-    updateSettings({ mistakeLimitEnabled: false });
-    setGame((prev) => ({ ...prev, status: 'PLAYING' }));
-  }, [updateSettings]);
+    void triggerRewardGate('ZEN_MODE', executeZenMode);
+  }, [triggerRewardGate, executeZenMode]);
+
+  const handleRequestResetStats = useCallback(() => {
+    void triggerRewardGate('RESET_STATS', executeResetStats);
+  }, [triggerRewardGate, executeResetStats]);
+
+  const handleRewardCompleted = useCallback(
+    (action: RewardActionType) => {
+      setPendingRewardAction(null);
+      if (action === 'HINT') {
+        executeRequestHint();
+      } else if (action === 'AUTO_NOTES') {
+        executeAutoNotes();
+      } else if (action === 'ZEN_MODE') {
+        executeZenMode();
+      } else if (action === 'RESET_STATS') {
+        executeResetStats();
+      }
+    },
+    [executeRequestHint, executeAutoNotes, executeZenMode, executeResetStats]
+  );
 
   const handleTogglePause = useCallback(() => {
     setGame((prev) => {
@@ -642,7 +720,14 @@ export default function App() {
   // Keyboard shortcuts for desktop play
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (activeView !== 'GAME' || newGameOpen || settingsOpen) return;
+      if (
+        activeView !== 'GAME' ||
+        newGameOpen ||
+        settingsOpen ||
+        pendingRewardAction !== null
+      ) {
+        return;
+      }
       if (
         document.activeElement &&
         ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)
@@ -718,6 +803,7 @@ export default function App() {
     activeView,
     newGameOpen,
     settingsOpen,
+    pendingRewardAction,
     game.status,
     selectedCell,
     settings.inputMode,
@@ -909,10 +995,12 @@ export default function App() {
           <StatsView
             stats={stats}
             theme={theme}
-            onResetStats={() => setStats(createDefaultStats())}
+            onResetStats={handleRequestResetStats}
           />
         )}
       </main>
+
+      <AdBannerSlot theme={theme} />
 
       <NewGameModal
         open={newGameOpen}
@@ -929,6 +1017,7 @@ export default function App() {
         theme={theme}
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
+        onRequestZenMode={handleContinueZen}
       />
 
       <EndGameModal
@@ -943,6 +1032,13 @@ export default function App() {
         onNewGame={() => setNewGameOpen(true)}
         onRetrySameBoard={handleRetrySameBoard}
         onContinueZen={handleContinueZen}
+      />
+
+      <RewardedAdModal
+        action={pendingRewardAction}
+        theme={theme}
+        onComplete={handleRewardCompleted}
+        onCancel={() => setPendingRewardAction(null)}
       />
     </div>
   );

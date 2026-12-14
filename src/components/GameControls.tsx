@@ -1,6 +1,7 @@
 import {
   Check,
   Eraser,
+  Film,
   Lightbulb,
   Pencil,
   Sparkles,
@@ -140,9 +141,13 @@ export function GameControls({
           type="button"
           onClick={onAutoNotes}
           disabled={disabled}
-          title="Preencher candidatos válidos automaticamente"
-          className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} transition-colors hover:opacity-90 disabled:opacity-40 min-h-[56px]`}
+          title="Assistir vídeo para preencher candidatos válidos automaticamente"
+          className={`relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} transition-colors hover:opacity-90 disabled:opacity-40 min-h-[56px]`}
         >
+          <Film
+            aria-hidden="true"
+            className={`absolute top-1.5 right-1.5 w-3 h-3 ${theme.textMuted}`}
+          />
           <Sparkles className="w-4 h-4" />
           <span className="text-[11px] font-medium whitespace-nowrap">
             Auto-Notas
@@ -153,9 +158,13 @@ export function GameControls({
           type="button"
           onClick={onRequestHint}
           disabled={disabled}
-          title="Dica Lógica Explicada (H)"
-          className={`flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.accentText} transition-colors hover:opacity-90 disabled:opacity-40 min-h-[56px]`}
+          title="Assistir vídeo para ver Dica Lógica Explicada (H)"
+          className={`relative flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.accentText} transition-colors hover:opacity-90 disabled:opacity-40 min-h-[56px]`}
         >
+          <Film
+            aria-hidden="true"
+            className={`absolute top-1.5 right-1.5 w-3 h-3 ${theme.accentText} opacity-80`}
+          />
           <Lightbulb className="w-4 h-4" />
           <span className="text-[11px] font-semibold whitespace-nowrap">
             Dica Lógica
