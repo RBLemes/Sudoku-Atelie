@@ -15,6 +15,7 @@ import { NewGameModal } from './components/NewGameModal';
 import { RewardedAdModal } from './components/RewardedAdModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SolverView } from './components/SolverView';
+import { SplashScreen } from './components/SplashScreen';
 import { StatsView } from './components/StatsView';
 import { SudokuBoard } from './components/SudokuBoard';
 import {
@@ -114,6 +115,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pendingRewardAction, setPendingRewardAction] =
     useState<RewardActionType | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
 
   const countedStartIdsRef = useRef<Set<string>>(new Set());
 
@@ -169,6 +171,7 @@ export default function App() {
   // Timer tick when actively playing in GAME view without open modals
   useEffect(() => {
     if (
+      showSplash ||
       activeView !== 'GAME' ||
       game.status !== 'PLAYING' ||
       newGameOpen ||
@@ -186,6 +189,7 @@ export default function App() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [
+    showSplash,
     activeView,
     game.status,
     newGameOpen,
@@ -857,6 +861,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
+        showSplash ||
         activeView !== 'GAME' ||
         newGameOpen ||
         settingsOpen ||
@@ -937,6 +942,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    showSplash,
     activeView,
     newGameOpen,
     settingsOpen,
@@ -1183,6 +1189,8 @@ export default function App() {
         onComplete={handleRewardCompleted}
         onCancel={() => setPendingRewardAction(null)}
       />
+
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
     </div>
   );
 }
