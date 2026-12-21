@@ -27,6 +27,8 @@ function createEmptyDifficultyStats(): DifficultyStats {
     started: 0,
     won: 0,
     bestTimeSeconds: null,
+    bestTimeHintsUsed: 0,
+    bestTimeAutoNotesUsed: false,
     totalTimeSeconds: 0,
     bestScore: 0,
     perfectWins: 0,
@@ -52,6 +54,7 @@ export function createDefaultStats(): PlayerStats {
     bestStreak: 0,
     dailyCompletedDates: [],
     dailyBestTimes: {},
+    dailyBestMeta: {},
   };
 }
 
@@ -90,6 +93,7 @@ export function loadStats(): PlayerStats {
         ? parsed.dailyCompletedDates
         : [],
       dailyBestTimes: parsed.dailyBestTimes || {},
+      dailyBestMeta: parsed.dailyBestMeta || {},
     };
   } catch {
     return createDefaultStats();

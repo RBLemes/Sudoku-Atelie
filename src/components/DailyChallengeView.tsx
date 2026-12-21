@@ -61,6 +61,7 @@ export function DailyChallengeView({
   const selectedDifficulty = getDailyDifficulty(selectedDate);
   const selectedCompleted = completedSet.has(selectedDate);
   const selectedBestTime = stats.dailyBestTimes[selectedDate];
+  const selectedBestMeta = stats.dailyBestMeta?.[selectedDate];
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -253,11 +254,32 @@ export function DailyChallengeView({
               </span>
             </div>
             {selectedBestTime !== undefined && (
-              <div className="flex items-center justify-between">
+              <div className="flex items-start justify-between gap-3">
                 <span className={theme.textMuted}>Melhor tempo</span>
-                <span className={`font-mono-tabular font-bold ${theme.textPrimary}`}>
-                  {formatTime(selectedBestTime)}
-                </span>
+                <div className="text-right">
+                  <span className={`font-mono-tabular font-bold ${theme.textPrimary}`}>
+                    {formatTime(selectedBestTime)}
+                  </span>
+                  {selectedBestMeta &&
+                    (selectedBestMeta.hintsUsed > 0 ||
+                      selectedBestMeta.autoNotesUsed) && (
+                      <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                        Com ajuda:{' '}
+                        {[
+                          selectedBestMeta.hintsUsed > 0
+                            ? `${selectedBestMeta.hintsUsed} ${
+                                selectedBestMeta.hintsUsed === 1
+                                  ? 'dica'
+                                  : 'dicas'
+                              }`
+                            : null,
+                          selectedBestMeta.autoNotesUsed ? 'Auto-Notas' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                </div>
               </div>
             )}
           </div>

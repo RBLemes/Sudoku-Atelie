@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Award, Clock, Film, Flame, RotateCcw, Trophy } from 'lucide-react';
+import {
+  AlertTriangle,
+  Award,
+  Clock,
+  Film,
+  Flame,
+  RotateCcw,
+  Trophy,
+} from 'lucide-react';
 import { Difficulty, DIFFICULTY_META, PlayerStats } from '../types/sudoku';
 import { formatTime } from '../utils/storage';
 import { ThemeTokens } from '../utils/themes';
@@ -197,10 +205,41 @@ export function StatsView({ stats, theme, onResetStats }: StatsViewProps) {
                     </td>
                     <td className={`py-4 px-4 font-mono-tabular ${theme.textPrimary}`}>
                       {row.bestTimeSeconds !== null ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock className={`w-3.5 h-3.5 ${theme.accentText}`} />
-                          {formatTime(row.bestTimeSeconds)}
-                        </span>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock className={`w-3.5 h-3.5 ${theme.accentText}`} />
+                            {formatTime(row.bestTimeSeconds)}
+                          </span>
+                          {(() => {
+                            const hints = row.bestTimeHintsUsed ?? 0;
+                            const autoNotes = Boolean(row.bestTimeAutoNotesUsed);
+                            if (hints === 0 && !autoNotes) {
+                              return (
+                                <span className="font-sans text-[11px] text-emerald-600 dark:text-emerald-400">
+                                  Sem ajudas
+                                </span>
+                              );
+                            }
+                            const parts: string[] = [];
+                            if (hints > 0) {
+                              parts.push(
+                                `${hints} ${hints === 1 ? 'dica' : 'dicas'}`
+                              );
+                            }
+                            if (autoNotes) {
+                              parts.push('Auto-Notas');
+                            }
+                            return (
+                              <span className="font-sans inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                                <AlertTriangle
+                                  className="w-3 h-3 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                Com ajuda: {parts.join(' · ')}
+                              </span>
+                            );
+                          })()}
+                        </div>
                       ) : (
                         '—'
                       )}

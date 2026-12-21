@@ -55,6 +55,8 @@ export interface DifficultyStats {
   started: number;
   won: number;
   bestTimeSeconds: number | null;
+  bestTimeHintsUsed?: number;
+  bestTimeAutoNotesUsed?: boolean;
   totalTimeSeconds: number;
   bestScore: number;
   perfectWins: number; // zero mistakes
@@ -66,6 +68,7 @@ export interface PlayerStats {
   bestStreak: number;
   dailyCompletedDates: string[]; // YYYY-MM-DD
   dailyBestTimes: Record<string, number>;
+  dailyBestMeta?: Record<string, { hintsUsed: number; autoNotesUsed: boolean }>;
 }
 
 export interface SavedGameState {
@@ -79,6 +82,7 @@ export interface SavedGameState {
   notes: number[][];
   mistakes: number;
   hintsUsed: number;
+  autoNotesUsed?: boolean;
   elapsedSeconds: number;
   score: number;
   status: GameStatus;

@@ -81,6 +81,7 @@ function createNewGameState(
     notes: createEmptyNotes(),
     mistakes: 0,
     hintsUsed: 0,
+    autoNotesUsed: false,
     elapsedSeconds: 0,
     score: 0,
     status: 'PLAYING',
@@ -194,6 +195,76 @@ export default function App() {
 
   const digitCounts = useMemo(() => getDigitCounts(game.board), [game.board]);
 
+  const { completedDigits, singleRemainingAutoComplete } = useMemo(() => {
+    const correctCounts: Record<number, number> = {
+      1: 0,
+      2: 0,
+      3: 0,
+      4: 0,
+      5: 0,
+      6: 0,
+      7: 0,
+      8: 0,
+      9: 0,
+    };
+    let hasAnyWrongCell = false;
+    let emptyCount = 0;
+
+    for (let i = 0; i < 81; i++) {
+      const val = game.board[i];
+      if (val === 0) {
+        emptyCount++;
+      } else if (val === game.solution[i]) {
+        correctCounts[val]++;
+      } else {
+        hasAnyWrongCell = true;
+      }
+    }
+
+    const completed: Record<number, boolean> = {};
+    for (let d = 1; d <= 9; d++) {
+      completed[d] = settings.autoCheckErrors
+        ? correctCounts[d] >= 9
+        : digitCounts[d] >= 9;
+    }
+
+    const incompleteDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(
+      (d) => correctCounts[d] < 9
+    );
+    const autoComplete =
+      game.status === 'PLAYING' &&
+      !hasAnyWrongCell &&
+      emptyCount > 0 &&
+      incompleteDigits.length === 1
+        ? { digit: incompleteDigits[0], count: emptyCount }
+        : null;
+
+    return {
+      completedDigits: completed,
+      singleRemainingAutoComplete: autoComplete,
+    };
+  }, [
+    game.board,
+    game.solution,
+    game.status,
+    settings.autoCheckErrors,
+    digitCounts,
+  ]);
+
+  // If the active digit in DIGIT_FIRST mode becomes complete, advance to next incomplete digit
+  useEffect(() => {
+    if (
+      settings.inputMode === 'DIGIT_FIRST' &&
+      activeDigitFilter !== null &&
+      completedDigits[activeDigitFilter]
+    ) {
+      const nextAvailable = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(
+        (d) => !completedDigits[d]
+      );
+      setActiveDigitFilter(nextAvailable ?? null);
+    }
+  }, [settings.inputMode, activeDigitFilter, completedDigits]);
+
   const updateSettings = useCallback((patch: Partial<GameSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
@@ -283,10 +354,15 @@ export default function App() {
             : prev.dailyCompletedDates;
 
         const nextDailyTimes = { ...prev.dailyBestTimes };
+        const nextDailyMeta = { ...(prev.dailyBestMeta || {}) };
         if (finalGame.isDaily && finalGame.dailyDate) {
           const curBest = nextDailyTimes[finalGame.dailyDate];
           if (curBest === undefined || finalGame.elapsedSeconds < curBest) {
             nextDailyTimes[finalGame.dailyDate] = finalGame.elapsedSeconds;
+            nextDailyMeta[finalGame.dailyDate] = {
+              hintsUsed: finalGame.hintsUsed,
+              autoNotesUsed: Boolean(finalGame.autoNotesUsed),
+            };
           }
         }
 
@@ -296,6 +372,7 @@ export default function App() {
           bestStreak: nextBestStreak,
           dailyCompletedDates: nextDailyDates,
           dailyBestTimes: nextDailyTimes,
+          dailyBestMeta: nextDailyMeta,
           byDifficulty: {
             ...prev.byDifficulty,
             [finalGame.difficulty]: {
@@ -304,6 +381,12 @@ export default function App() {
               bestTimeSeconds: beatBest
                 ? finalGame.elapsedSeconds
                 : diffStats.bestTimeSeconds,
+              bestTimeHintsUsed: beatBest
+                ? finalGame.hintsUsed
+                : diffStats.bestTimeHintsUsed,
+              bestTimeAutoNotesUsed: beatBest
+                ? Boolean(finalGame.autoNotesUsed)
+                : diffStats.bestTimeAutoNotesUsed,
               totalTimeSeconds:
                 diffStats.totalTimeSeconds + finalGame.elapsedSeconds,
               bestScore: Math.max(diffStats.bestScore, finalGame.score),
@@ -325,6 +408,7 @@ export default function App() {
       if (game.initialBoard[cellIdx] !== 0) return;
 
       const useNotes = forceNotes ?? notesMode;
+      if (completedDigits[digit]) return;
       setActiveHint(null);
 
       if (useNotes) {
@@ -438,6 +522,7 @@ export default function App() {
     [
       game,
       notesMode,
+      completedDigits,
       settings.autoCheckErrors,
       settings.autoRemoveNotes,
       settings.mistakeLimitEnabled,
@@ -452,11 +537,15 @@ export default function App() {
       if (
         settings.inputMode === 'DIGIT_FIRST' &&
         activeDigitFilter !== null &&
+        !completedDigits[activeDigitFilter] &&
         game.status === 'PLAYING'
       ) {
         if (game.initialBoard[idx] === 0 && game.board[idx] === 0) {
           applyDigitToCell(idx, activeDigitFilter);
-        } else if (game.board[idx] !== 0) {
+        } else if (
+          game.board[idx] !== 0 &&
+          !completedDigits[game.board[idx]]
+        ) {
           setActiveDigitFilter(game.board[idx]);
         }
       }
@@ -464,6 +553,7 @@ export default function App() {
     [
       settings.inputMode,
       activeDigitFilter,
+      completedDigits,
       game.status,
       game.initialBoard,
       game.board,
@@ -473,6 +563,7 @@ export default function App() {
 
   const handleDigitPress = useCallback(
     (digit: number) => {
+      if (completedDigits[digit]) return;
       if (settings.inputMode === 'DIGIT_FIRST') {
         setActiveDigitFilter(digit);
         if (
@@ -487,6 +578,7 @@ export default function App() {
       }
     },
     [
+      completedDigits,
       settings.inputMode,
       selectedCell,
       game.initialBoard,
@@ -552,6 +644,7 @@ export default function App() {
     setGame((prev) => ({
       ...prev,
       notes: candidates,
+      autoNotesUsed: true,
       history: [
         ...prev.history,
         {
@@ -570,6 +663,10 @@ export default function App() {
     if (!hint) return;
     setSelectedCell(hint.targetIndex);
     setActiveHint(hint);
+    setGame((prev) => ({
+      ...prev,
+      hintsUsed: prev.hintsUsed + 1,
+    }));
     soundEngine.playNote();
   }, [game.status, game.board, game.solution, selectedCell]);
 
@@ -646,7 +743,6 @@ export default function App() {
       ...game,
       board: nextBoard,
       notes: nextNotes,
-      hintsUsed: game.hintsUsed + 1,
       status: nextStatus,
       history: [
         ...game.history,
@@ -668,6 +764,46 @@ export default function App() {
     activeHint,
     game,
     settings.autoRemoveNotes,
+    triggerUnitFlash,
+    recordVictory,
+  ]);
+
+  const handleAutoCompleteLastDigit = useCallback(() => {
+    if (!singleRemainingAutoComplete || game.status !== 'PLAYING') return;
+    const { digit, count } = singleRemainingAutoComplete;
+    const nextBoard = game.board.map((val) => (val === 0 ? digit : val));
+    const nextNotes = createEmptyNotes();
+
+    const mult = DIFFICULTY_META[game.difficulty].scoreMultiplier;
+    const cellsScore = Math.round(100 * mult) * count;
+    const timeBonus = Math.max(0, Math.round((600 - game.elapsedSeconds) * mult));
+    const nextScore = game.score + cellsScore + 500 + timeBonus;
+
+    triggerUnitFlash(game.board, nextBoard);
+
+    const updatedGame: SavedGameState = {
+      ...game,
+      board: nextBoard,
+      notes: nextNotes,
+      score: nextScore,
+      status: 'VICTORY',
+      history: [
+        ...game.history,
+        {
+          board: [...game.board],
+          notes: game.notes.map((a) => [...a]),
+          mistakes: game.mistakes,
+          score: game.score,
+        },
+      ],
+    };
+
+    setActiveHint(null);
+    setGame(updatedGame);
+    recordVictory(updatedGame);
+  }, [
+    singleRemainingAutoComplete,
+    game,
     triggerUnitFlash,
     recordVictory,
   ]);
@@ -746,6 +882,7 @@ export default function App() {
       if (e.key >= '1' && e.key <= '9') {
         e.preventDefault();
         const digit = Number(e.key);
+        if (completedDigits[digit]) return;
         if (selectedCell !== null) {
           applyDigitToCell(selectedCell, digit, e.shiftKey ? true : undefined);
         } else if (settings.inputMode === 'DIGIT_FIRST') {
@@ -807,6 +944,7 @@ export default function App() {
     game.status,
     selectedCell,
     settings.inputMode,
+    completedDigits,
     applyDigitToCell,
     handleErase,
     handleUndo,
@@ -959,6 +1097,8 @@ export default function App() {
                   notesMode={notesMode}
                   canUndo={game.history.length > 0}
                   digitCounts={digitCounts}
+                  completedDigits={completedDigits}
+                  autoCompleteInfo={singleRemainingAutoComplete}
                   activeDigitFilter={activeDigitFilter}
                   activeHint={activeHint}
                   settings={settings}
@@ -971,6 +1111,7 @@ export default function App() {
                   onRequestHint={handleRequestHint}
                   onApplyHint={handleApplyHint}
                   onDismissHint={() => setActiveHint(null)}
+                  onAutoComplete={handleAutoCompleteLastDigit}
                   onDigitPress={handleDigitPress}
                   onInputModeChange={handleInputModeChange}
                 />
@@ -1026,10 +1167,12 @@ export default function App() {
         elapsedSeconds={game.elapsedSeconds}
         mistakes={game.mistakes}
         hintsUsed={game.hintsUsed}
+        autoNotesUsed={Boolean(game.autoNotesUsed)}
         score={game.score}
         isNewBestTime={isNewBestTime}
         theme={theme}
-        onNewGame={() => setNewGameOpen(true)}
+        onNewGame={() => startFreshDifficulty(game.difficulty)}
+        onChooseDifficulty={() => setNewGameOpen(true)}
         onRetrySameBoard={handleRetrySameBoard}
         onContinueZen={handleContinueZen}
       />

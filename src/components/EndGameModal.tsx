@@ -9,10 +9,12 @@ interface EndGameModalProps {
   elapsedSeconds: number;
   mistakes: number;
   hintsUsed: number;
+  autoNotesUsed: boolean;
   score: number;
   isNewBestTime: boolean;
   theme: ThemeTokens;
   onNewGame: () => void;
+  onChooseDifficulty: () => void;
   onRetrySameBoard: () => void;
   onContinueZen: () => void;
 }
@@ -23,10 +25,12 @@ export function EndGameModal({
   elapsedSeconds,
   mistakes,
   hintsUsed,
+  autoNotesUsed,
   score,
   isNewBestTime,
   theme,
   onNewGame,
+  onChooseDifficulty,
   onRetrySameBoard,
   onContinueZen,
 }: EndGameModalProps) {
@@ -67,7 +71,20 @@ export function EndGameModal({
           <p className={`text-sm ${theme.textMuted}`}>
             {isVictory
               ? isNewBestTime
-                ? `Novo recorde pessoal no nível ${DIFFICULTY_META[difficulty].label}!`
+                ? (() => {
+                    const helpParts: string[] = [];
+                    if (hintsUsed > 0) {
+                      helpParts.push(
+                        `${hintsUsed} ${hintsUsed === 1 ? 'dica' : 'dicas'}`
+                      );
+                    }
+                    if (autoNotesUsed) {
+                      helpParts.push('Auto-Notas');
+                    }
+                    return helpParts.length > 0
+                      ? `Novo recorde no nível ${DIFFICULTY_META[difficulty].label} — registrado no placar com aviso de ajuda (${helpParts.join(' · ')}).`
+                      : `Novo recorde limpo no nível ${DIFFICULTY_META[difficulty].label} (sem ajudas)!`;
+                  })()
                 : `Excelente raciocínio no nível ${DIFFICULTY_META[difficulty].label}.`
               : 'Você atingiu 3 erros no Modo Clássico. Escolha como deseja prosseguir.'}
           </p>
@@ -100,6 +117,12 @@ export function EndGameModal({
               {hintsUsed}
             </span>
           </div>
+          <div className="col-span-2 flex items-center justify-between border-t border-black/10 dark:border-white/10 pt-2">
+            <span className={`text-xs ${theme.textMuted}`}>Auto-Notas</span>
+            <span className={`text-xs font-semibold ${autoNotesUsed ? 'text-amber-600 dark:text-amber-400' : theme.textPrimary}`}>
+              {autoNotesUsed ? 'Utilizado nesta partida' : 'Não utilizado'}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -109,6 +132,14 @@ export function EndGameModal({
             className={`w-full py-3 rounded-lg text-sm font-semibold text-white ${theme.accentBg} ${theme.accentHoverBg} transition-colors`}
           >
             Jogar Novamente
+          </button>
+
+          <button
+            type="button"
+            onClick={onChooseDifficulty}
+            className={`w-full py-2.5 rounded-lg border ${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} hover:${theme.surfaceMutedBg} text-sm font-medium transition-colors`}
+          >
+            Escolher Outro Nível
           </button>
 
           {!isVictory && (

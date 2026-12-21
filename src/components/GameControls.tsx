@@ -1,5 +1,6 @@
 import {
   Check,
+  CheckCheck,
   Eraser,
   Film,
   Lightbulb,
@@ -19,6 +20,8 @@ interface GameControlsProps {
   notesMode: boolean;
   canUndo: boolean;
   digitCounts: Record<number, number>;
+  completedDigits: Record<number, boolean>;
+  autoCompleteInfo: { digit: number; count: number } | null;
   activeDigitFilter: number | null;
   activeHint: SmartHint | null;
   settings: GameSettings;
@@ -31,6 +34,7 @@ interface GameControlsProps {
   onRequestHint: () => void;
   onApplyHint: () => void;
   onDismissHint: () => void;
+  onAutoComplete: () => void;
   onDigitPress: (digit: number) => void;
   onInputModeChange: (mode: InputMode) => void;
 }
@@ -39,6 +43,8 @@ export function GameControls({
   notesMode,
   canUndo,
   digitCounts,
+  completedDigits,
+  autoCompleteInfo,
   activeDigitFilter,
   activeHint,
   settings,
@@ -51,6 +57,7 @@ export function GameControls({
   onRequestHint,
   onApplyHint,
   onDismissHint,
+  onAutoComplete,
   onDigitPress,
   onInputModeChange,
 }: GameControlsProps) {
@@ -172,13 +179,30 @@ export function GameControls({
         </button>
       </div>
 
+      {/* Auto-Complete Banner when only 1 digit option remains */}
+      {autoCompleteInfo && (
+        <button
+          type="button"
+          onClick={onAutoComplete}
+          disabled={disabled}
+          className={`w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm`}
+        >
+          <CheckCheck className="w-4 h-4" />
+          <span>
+            Auto-Completar Tabuleiro ({autoCompleteInfo.count}× número{' '}
+            {autoCompleteInfo.digit})
+          </span>
+        </button>
+      )}
+
       {/* 1-9 Tactile Keypad */}
       <div className="grid grid-cols-9 md:grid-cols-3 gap-1.5 md:gap-2">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => {
           const placed = digitCounts[digit] || 0;
           const remaining = Math.max(0, 9 - placed);
-          const isComplete = placed >= 9;
+          const isComplete = Boolean(completedDigits[digit]);
           const isSelectedDigit =
+            !isComplete &&
             settings.inputMode === 'DIGIT_FIRST' &&
             activeDigitFilter === digit;
 
@@ -186,15 +210,19 @@ export function GameControls({
             <button
               key={digit}
               type="button"
-              disabled={disabled || (isComplete && settings.inputMode === 'DIGIT_FIRST')}
+              disabled={disabled || isComplete}
               onClick={() => onDigitPress(digit)}
-              aria-label={`Dígito ${digit}, ${remaining} restantes`}
-              className={`flex flex-col items-center justify-center rounded-lg border transition-all duration-100 active:scale-95 min-h-[52px] md:min-h-[60px] ${
-                isSelectedDigit
-                  ? `${theme.accentBg} border-transparent text-white shadow-sm`
-                  : isComplete
-                  ? `${theme.borderSubtle} ${theme.surfaceMutedBg} ${theme.textMuted} opacity-55`
-                  : `${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} hover:${theme.surfaceMutedBg}`
+              aria-label={
+                isComplete
+                  ? `Dígito ${digit}, completo`
+                  : `Dígito ${digit}, ${remaining} restantes`
+              }
+              className={`flex flex-col items-center justify-center rounded-lg border transition-all duration-100 min-h-[52px] md:min-h-[60px] ${
+                isComplete
+                  ? `${theme.borderSubtle} ${theme.surfaceMutedBg} ${theme.textMuted} opacity-45 cursor-not-allowed`
+                  : isSelectedDigit
+                  ? `${theme.accentBg} border-transparent text-white shadow-sm active:scale-95`
+                  : `${theme.borderSubtle} ${theme.surfaceBg} ${theme.textPrimary} hover:${theme.surfaceMutedBg} active:scale-95`
               }`}
             >
               <span className="font-mono-tabular text-xl md:text-2xl font-bold leading-none">
